@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Dodge launcher</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+         background: #17324d; color: #fff; font: 18px/1.5 system-ui, sans-serif; }
+  main { max-width: 440px; }
+  h1 { font-size: 48px; line-height: 1.05; margin: 0 0 12px; }
+  p { margin: 0 0 24px; color: #d3e0ec; }
+  button { font: inherit; font-weight: 700; padding: 14px 28px; border: 0; border-radius: 8px;
+           background: #ffc83d; color: #17324d; cursor: pointer; }
+  button:hover { background: #ffd970; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  #msg { margin-top: 20px; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Block Dodge</h1>
+  <p>Dodge the falling blocks for as long as you can. The game opens in a new tab.</p>
+  <button id="launch">Launch game</button>
+  <p id="msg" role="status"></p>
+</main>
+
+<!-- Everything inside this template is what appears in the about:blank tab.
+     Replace it with your own page. -->
+<template id="app">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Dodge</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #17324d;
+         color: #fff; font: 16px system-ui, sans-serif; }
+  canvas { display: block; width: min(94vw, 62vh); background: #21476b; border-radius: 8px; touch-action: none; }
+  p { text-align: center; margin: 12px 0 0; }
+</style>
+<div><canvas id="c" width="400" height="560"></canvas><p>Arrow keys, A/D, or drag to move</p></div>
+<script>
+  const c = document.getElementById('c'), g = c.getContext('2d'), keys = {};
+  let x, blocks, time, spawn, over, last = performance.now(), best = 0;
+  function reset() { x = 184; blocks = []; time = 0; spawn = 0; over = false; }
+  function text(s, y, size) { g.font = 'bold ' + size + 'px system-ui'; g.fillText(s, 200, y); }
+  addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
+    if (over && !e.repeat && (e.key === ' ' || e.key === 'Enter')) reset();
+  });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  function drag(e) { const r = c.getBoundingClientRect(); x = (e.clientX - r.left) / r.width * 400 - 16; }
+  c.addEventListener('pointerdown', e => { if (over) reset(); c.setPointerCapture(e.pointerId); drag(e); });
+  c.addEventListener('pointermove', e => { if (e.buttons && !over) drag(e); });
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (!over) {
+      time += dt; spawn -= dt;
+      const dir = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
+      x = Math.max(0, Math.min(368, x + dir * 340 * dt));
+      if (spawn <= 0) {
+        const s = 28 + Math.random() * 34;
+        blocks.push({ x: Math.random() * (400 - s), y: -s, s, v: 170 + time * 6 + Math.random() * 80 });
+        spawn = Math.max(0.2, 0.7 - time * 0.012);
+      }
+      for (const b of blocks) {
+        b.y += b.v * dt;
+        if (b.x < x + 32 && b.x + b.s > x && b.y < 542 && b.y + b.s > 510) { over = true; best = Math.max(best, time); }
+      }
+      blocks = blocks.filter(b => b.y < 560);
+    }
+    g.clearRect(0, 0, 400, 560);
+    g.fillStyle = '#ff6b57'; for (const b of blocks) g.fillRect(b.x, b.y, b.s, b.s);
+    g.fillStyle = '#ffc83d'; g.fillRect(x, 510, 32, 32);
+    g.textAlign = 'center';
+    if (over) {
+      g.fillStyle = 'rgba(12,28,44,.82)'; g.fillRect(0, 0, 400, 560); g.fillStyle = '#fff';
+      text('Game over', 240, 40); text(time.toFixed(1) + 's   Best ' + best.toFixed(1) + 's', 285, 20);
+      text('Press Space or tap to retry', 325, 18);
+    } else { g.fillStyle = '#fff'; text(time.toFixed(1) + 's', 36, 22); }
+    requestAnimationFrame(frame);
+  }
+  reset(); requestAnimationFrame(frame);
+</script>
+</template>
+
+<script>
+  document.getElementById('launch').addEventListener('click', () => {
+    const msg = document.getElementById('msg');
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) { msg.textContent = 'Your browser blocked the new tab. Allow pop-ups for this page, then try again.'; return; }
+    tab.document.open();
+    tab.document.write('<!DOCTYPE html>' + document.getElementById('app').innerHTML);
+    tab.document.close();
+    msg.textContent = 'Game opened in a new tab.';
+  });
+</script>
+</body>
+</html>
