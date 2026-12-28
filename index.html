@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodge launcher</title>
+<title>Browser</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
@@ -13,75 +13,69 @@
   p { margin: 0 0 24px; color: #d3e0ec; }
   button { font: inherit; font-weight: 700; padding: 14px 28px; border: 0; border-radius: 8px;
            background: #ffc83d; color: #17324d; cursor: pointer; }
-  button:hover { background: #ffd970; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   #msg { margin-top: 20px; min-height: 1.5em; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Block Dodge</h1>
-  <p>Dodge the falling blocks for as long as you can. The game opens in a new tab.</p>
-  <button id="launch">Launch game</button>
+  <h1>Browser</h1>
+  <p>Search Google or enter a web address. It opens in a new tab.</p>
+  <button id="launch">Open browser</button>
   <p id="msg" role="status"></p>
 </main>
 
-<!-- Everything inside this template is what appears in the about:blank tab.
-     Replace it with your own page. -->
+<!-- Everything inside this template is what appears in the about:blank tab. -->
 <template id="app">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodge</title>
+<title>about:blank</title>
 <style>
-  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #17324d;
-         color: #fff; font: 16px system-ui, sans-serif; }
-  canvas { display: block; width: min(94vw, 62vh); background: #21476b; border-radius: 8px; touch-action: none; }
-  p { text-align: center; margin: 12px 0 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
+         background: #fff; color: #202b36; font: 16px system-ui, sans-serif; }
+  form { display: flex; gap: 8px; padding: 8px; background: #e6ebf0; }
+  input { flex: 1; min-width: 0; font: inherit; height: 44px; padding: 0 14px; border: 1px solid #8494a3;
+          border-radius: 8px; background: #fff; color: inherit; }
+  button { font: inherit; height: 44px; padding: 0 12px; border: 0; border-radius: 8px;
+           background: #17324d; color: #fff; cursor: pointer; }
+  :focus-visible { outline: 3px solid #2f7fd0; outline-offset: 1px; }
+  iframe { flex: 1; width: 100%; border: 0; }
+  #bar { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; padding: 8px; font-size: 14px; background: #e6ebf0; }
+  a { color: #0b4f91; }
 </style>
-<div><canvas id="c" width="400" height="560"></canvas><p>Arrow keys, A/D, or drag to move</p></div>
+<form id="f">
+  <button type="button" id="home">Home</button>
+  <input id="q" aria-label="Search Google or enter a web address" placeholder="Search or web address"
+         autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+  <button>Go</button>
+</form>
+<!-- The sandbox stops pages from navigating this tab away from about:blank. -->
+<iframe id="view" title="Web page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+<div id="bar"><span>Page not loading?</span><a id="out" target="_blank" rel="noopener">Open it in a new tab</a></div>
 <script>
-  const c = document.getElementById('c'), g = c.getContext('2d'), keys = {};
-  let x, blocks, time, spawn, over, last = performance.now(), best = 0;
-  function reset() { x = 184; blocks = []; time = 0; spawn = 0; over = false; }
-  function text(s, y, size) { g.font = 'bold ' + size + 'px system-ui'; g.fillText(s, 200, y); }
-  addEventListener('keydown', e => {
-    keys[e.key.toLowerCase()] = true;
-    if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
-    if (over && !e.repeat && (e.key === ' ' || e.key === 'Enter')) reset();
-  });
-  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-  function drag(e) { const r = c.getBoundingClientRect(); x = (e.clientX - r.left) / r.width * 400 - 16; }
-  c.addEventListener('pointerdown', e => { if (over) reset(); c.setPointerCapture(e.pointerId); drag(e); });
-  c.addEventListener('pointermove', e => { if (e.buttons && !over) drag(e); });
-  function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
-    if (!over) {
-      time += dt; spawn -= dt;
-      const dir = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
-      x = Math.max(0, Math.min(368, x + dir * 340 * dt));
-      if (spawn <= 0) {
-        const s = 28 + Math.random() * 34;
-        blocks.push({ x: Math.random() * (400 - s), y: -s, s, v: 170 + time * 6 + Math.random() * 80 });
-        spawn = Math.max(0.2, 0.7 - time * 0.012);
-      }
-      for (const b of blocks) {
-        b.y += b.v * dt;
-        if (b.x < x + 32 && b.x + b.s > x && b.y < 542 && b.y + b.s > 510) { over = true; best = Math.max(best, time); }
-      }
-      blocks = blocks.filter(b => b.y < 560);
+  const $ = id => document.getElementById(id);
+  // igu=1 asks Google for a version that can be shown inside another page.
+  const HOME = 'https://www.google.com/webhp?igu=1';
+  function show(frameUrl, tabUrl) { $('view').src = frameUrl; $('out').href = tabUrl; }
+  function home() { $('q').value = ''; show(HOME, 'https://www.google.com/'); }
+  function toUrl(s) {
+    if (/\s/.test(s)) return null;
+    if (!/^https?:\/\//i.test(s)) {
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?([\/?#].*)?$/i.test(s)) return null;
+      s = 'https://' + s;
     }
-    g.clearRect(0, 0, 400, 560);
-    g.fillStyle = '#ff6b57'; for (const b of blocks) g.fillRect(b.x, b.y, b.s, b.s);
-    g.fillStyle = '#ffc83d'; g.fillRect(x, 510, 32, 32);
-    g.textAlign = 'center';
-    if (over) {
-      g.fillStyle = 'rgba(12,28,44,.82)'; g.fillRect(0, 0, 400, 560); g.fillStyle = '#fff';
-      text('Game over', 240, 40); text(time.toFixed(1) + 's   Best ' + best.toFixed(1) + 's', 285, 20);
-      text('Press Space or tap to retry', 325, 18);
-    } else { g.fillStyle = '#fff'; text(time.toFixed(1) + 's', 36, 22); }
-    requestAnimationFrame(frame);
+    try { return new URL(s).href; } catch { return null; }
   }
-  reset(); requestAnimationFrame(frame);
+  $('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const s = $('q').value.trim();
+    if (!s) return home();
+    const url = toUrl(s), search = 'https://www.google.com/search?q=' + encodeURIComponent(s);
+    if (url) show(url, url); else show(search + '&igu=1', search);
+    $('q').blur();
+  });
+  $('home').addEventListener('click', home);
+  home();
 </script>
 </template>
 
@@ -93,7 +87,7 @@
     tab.document.open();
     tab.document.write('<!DOCTYPE html>' + document.getElementById('app').innerHTML);
     tab.document.close();
-    msg.textContent = 'Game opened in a new tab.';
+    msg.textContent = 'Opened in a new tab.';
   });
 </script>
 </body>
